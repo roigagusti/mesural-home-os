@@ -1,0 +1,26 @@
+**/.venv
+**/node_modules
+**/__pycache__
+**/.pytest_cache
+**/dist
+**/.env
+**/.env.*
+!**/.env.example
+**/*.sqlite3*
+**/*.pdf
+**/secrets.yaml
+**/.esphome
+firmware
+docs
+deploy
+.git
+.github
+.DS_Store
+
+# Never bake installation-specific assets into an application image.
+**/floorplan-import.*
+**/firmware-import
+backend/mesural/firmware_releases
+**/private
+**/app.env*
+**/floorplan/

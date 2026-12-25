@@ -1,0 +1,35 @@
+# Mesural Home · single container. Publishes only on localhost; Nginx on the host proxies HTTPS.
+services:
+  mesural:
+    build: .
+    image: mesural-home:latest
+    container_name: mesural-home
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      MESURAL_PRODUCTION: "true"
+      MESURAL_ALLOW_DEMO: "false"
+      MESURAL_FIRMWARE_DIR: /data/firmware-import
+    ports:
+      - "127.0.0.1:8787:8080"
+    volumes:
+      - mesural-data:/data
+      - mesural-backups:/backups
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+volumes:
+  mesural-data:
+    name: mesural-home-data
+  mesural-backups:
+    name: mesural-home-backups

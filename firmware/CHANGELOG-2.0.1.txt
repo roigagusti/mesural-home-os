@@ -1,0 +1,5 @@
+2.0.1
+- Fix: enrolment is confirmed with the server before the device waits for a claim. Retries when Wi-Fi returns.
+  A pairing the server rejects (404/409) is replaced by a new pairing code automatically.
+- Fix: no reading request is made before provisioning, Wi-Fi and a valid HTTPS ingest URL.
+- USB update in place keeps Wi-Fi credentials and device identity (no NVS erase).

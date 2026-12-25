@@ -1,0 +1,35 @@
+backend/.venv/
+backend/**/__pycache__/
+backend/.pytest_cache/
+backend/mesural/static/
+backend/*.egg-info/
+frontend/node_modules/
+frontend/dist/
+.env
+.env.*
+!.env.example
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+secrets.yaml
+firmware/secrets.yaml
+firmware/.esphome/
+.DS_Store
+
+# tsc output must never sit next to the sources (Vite would prefer stale .js files)
+frontend/src/**/*.js
+build/
+backend/mesural/firmware_releases/*.bin
+__pycache__/
+*.pyc
+frontend/test-results/
+frontend/playwright-report/
+
+# Personal installation state stays in the runtime data volume.
+private/
+app.env*
+floorplan-import.*
+firmware-import/
+docs/screenshots/
+frontend/public/floorplan/
+frontend/tsconfig.tsbuildinfo

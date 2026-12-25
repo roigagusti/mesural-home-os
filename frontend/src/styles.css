@@ -1,0 +1,139 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Inter Variable", Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-ink: #16171a;
+  --color-ink-soft: #4a4d55;
+  --color-ink-mute: #8a8d96;
+  --color-paper: #f6f5f2;
+  --color-paper-2: #eeece7;
+  --color-line: rgba(22, 23, 26, 0.08);
+  --color-accent: #1a7cf5;
+  --color-accent-2: #14b8c9;
+  --color-good: #1f9d6b;
+  --color-warn: #d98a1c;
+  --color-bad: #d6453d;
+  --ease-soft: cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+:root {
+  color-scheme: light;
+  --thermal-opacity: 0.26;
+  --wall: #1b1c20;
+  --floor: #ecebe7;
+  --room-stroke: rgba(22, 23, 26, 0.10);
+  --furniture: rgba(22, 23, 26, 0.45);
+  --window: #6fb5d6;
+  --door: rgba(22, 23, 26, 0.55);
+  --surface: #ffffff;
+  --surface-2: #faf9f7;
+}
+
+.dark {
+  color-scheme: dark;
+  --thermal-opacity: 0.2;
+  --color-ink: #f2f2f0;
+  --color-ink-soft: #b7b9c0;
+  --color-ink-mute: #7c808a;
+  --color-paper: #0d0e10;
+  --color-paper-2: #15171a;
+  --color-line: rgba(255, 255, 255, 0.08);
+  --wall: #e9e9e6;
+  --floor: #17191c;
+  --room-stroke: rgba(255, 255, 255, 0.10);
+  --furniture: rgba(255, 255, 255, 0.35);
+  --window: #3d8fb8;
+  --door: rgba(255, 255, 255, 0.45);
+  --surface: #131518;
+  --surface-2: #1a1d21;
+}
+
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-feature-settings: "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 400ms var(--ease-soft), color 400ms var(--ease-soft);
+}
+.num { font-variant-numeric: tabular-nums lining-nums; }
+
+/* Floor plan layers (classes come from apartment.svg) */
+.floor-plan .floor { fill: var(--floor); }
+.floor-plan .room { fill: transparent; stroke: var(--room-stroke); stroke-width: 0.6; cursor: pointer;
+  transition: fill 600ms var(--ease-soft), opacity 300ms; }
+.floor-plan .room:hover { stroke: var(--color-accent); stroke-width: 1.2; }
+.floor-plan .room.is-selected { stroke: var(--color-accent); stroke-width: 1.6; }
+.floor-plan .wall { fill: var(--wall); }
+.floor-plan .window { fill: none; stroke: var(--window); stroke-width: 1.2; }
+.floor-plan .door { fill: none; stroke: var(--door); stroke-width: 0.6; }
+.floor-plan .furniture { fill: none; stroke: var(--furniture); stroke-width: 0.5; }
+.floor-plan .thermal-cell { transition: fill 700ms var(--ease-soft), fill-opacity 500ms; pointer-events: none; }
+.floor-plan .thermal-cell.estimate { fill-opacity: 0.22; stroke-dasharray: 2 2; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 1ms !important; animation-duration: 1ms !important; }
+}
+
+/* Timeline scrubber: hairline track, accent progress, small thumb */
+.timeline-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 22px;
+  background: transparent;
+  cursor: pointer;
+}
+.timeline-slider::-webkit-slider-runnable-track {
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--color-accent) var(--pct), var(--color-line) var(--pct));
+}
+.timeline-slider::-moz-range-track {
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--color-accent) var(--pct), var(--color-line) var(--pct));
+}
+.timeline-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -6px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1.5px solid var(--color-accent);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+  transition: transform 200ms var(--ease-soft);
+}
+.timeline-slider:active::-webkit-slider-thumb { transform: scale(1.25); }
+.timeline-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1.5px solid var(--color-accent);
+}
+.timeline-slider:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 4px; border-radius: 6px; }
+
+/* Plan canvas: quiet, slightly warm, no card chrome */
+.plan-canvas {
+  background:
+    radial-gradient(ellipse at 50% 40%, color-mix(in oklab, var(--surface) 70%, transparent) 0%, transparent 70%);
+}
+.dash-empty { color: var(--color-ink-mute); opacity: 0.55; }
+
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.floor-plan .thermal-fill { fill-opacity: var(--thermal-opacity); }
+
+/* ---- floor plan (WebP image + SVG overlay sharing one coordinate system) ---- */
+.floor-plan .thermal-fill { fill-opacity: var(--thermal-opacity); }
+.floor-plan .room-outline { fill: none; stroke: rgb(255 255 255 / 0); stroke-width: 1.2; vector-effect: non-scaling-stroke; transition: stroke 300ms; }
+.floor-plan .room-outline.is-selected { stroke: var(--color-accent); stroke-width: 2; }
+.floor-plan .room-hit { fill: transparent; pointer-events: auto; cursor: pointer; outline: none; }
+.floor-plan .room-hit:focus-visible { fill: rgb(26 124 245 / 0.15); }
+.floor-plan .room-hit:hover { fill: rgb(26 124 245 / 0.08); }

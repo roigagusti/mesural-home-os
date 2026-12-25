@@ -1,0 +1,1 @@
+Primera versió compartida (ESP32 + DHT22 a GPIO4): aprovisionament per USB, clau generada al dispositiu, OTA amb SHA-256.

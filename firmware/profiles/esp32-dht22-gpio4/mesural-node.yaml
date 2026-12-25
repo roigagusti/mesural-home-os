@@ -1,0 +1,87 @@
+# Mesural shared firmware · profile esp32-dht22-gpio4 · ESP32 (ESP-IDF) · DHT22 on GPIO4
+#
+# ONE build per profile and version. It contains NO device credentials:
+#   - the device creates its own secret key on first boot (NVS, never leaves the device except as a hash);
+#   - Wi-Fi is provisioned over USB with improv_serial (ESP-IDF stores it in its own NVS);
+#   - the claim, ingest URL and update target come from the server over HTTPS (see docs/provisioning.md).
+#
+# Build variables come from CI (GitHub Actions), never from a device: public_base_url and firmware_version.
+
+substitutions:
+  profile: "esp32-dht22-gpio4"
+  firmware_version: "2.1.0"
+  public_base_url: "https://example.invalid"
+
+esphome:
+  # The device name is also the app description's project_name: the device checks it before activating an OTA
+  # image, so an image built for another hardware profile is never installed. Keep it equal to PROFILE_PROJECT_NAME.
+  name: mesural-e32-dht22
+  friendly_name: "Mesural node"
+  name_add_mac_suffix: true
+
+external_components:
+  - source:
+      type: local
+      path: ../../components
+    components: [mesural_config]
+
+esp32:
+  variant: esp32
+  flash_size: 4MB
+  framework:
+    type: esp-idf
+    sdkconfig_options:
+      # Rollback: a freshly installed image boots as PENDING_VERIFY. If the device resets before the image is
+      # marked valid (see mesural_config: authenticated contact with Mesural Home), the bootloader restores the
+      # previous partition without USB. Requires the two OTA slots in partitions.csv (default layout).
+      CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE: "y"
+      CONFIG_APP_ROLLBACK_ENABLE: "y"
+
+logger:
+  level: INFO
+
+mesural_config:
+  id: cfg
+  base_url: ${public_base_url}
+  profile: ${profile}
+  firmware_version: ${firmware_version}
+  reading_sensor: dht_hub
+  temperature_sensor: temp
+  humidity_sensor: hum
+  sleep_controller: sleep_controller
+  update_interval: 5s
+
+wifi:
+  ap: {}                # no shared Wi-Fi credentials; improv_serial provides them over USB
+  power_save_mode: none
+  reboot_timeout: 15min
+
+improv_serial:
+
+# Keep the ESPHome ESP-IDF HTTPS client and CA bundle enabled for MesuralConfig's native HTTPS calls.
+# No YAML HTTP automation runs; the wake cycle issues the requests itself.
+http_request:
+  useragent: mesural-node/2.1
+  timeout: 10s
+  verify_ssl: true
+
+# No automatic run-duration timer: MesuralConfig alone decides when it is safe to sleep.
+# The built-in RTC wakes the ESP32; GPIO0 and all other pins are left unchanged.
+deep_sleep:
+  id: sleep_controller
+  sleep_duration: 60s  # overwritten with the remaining interval before every sleep
+
+sensor:
+  - platform: dht
+    id: dht_hub
+    model: DHT22
+    pin: GPIO4
+    update_interval: never  # MesuralConfig explicitly samples once per awake cycle
+    temperature:
+      id: temp
+      name: "Temperatura"
+      accuracy_decimals: 1
+    humidity:
+      id: hum
+      name: "Humitat"
+      accuracy_decimals: 1
