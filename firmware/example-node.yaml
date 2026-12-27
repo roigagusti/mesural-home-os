@@ -1,0 +1,156 @@
+# Example node · ESP32 (ESP-IDF) · DHT22 on GPIO4
+# Sends temperature + humidity in ONE HTTPS POST per reading to the Mesural server.
+# No inbound ports are opened. OTA and the native API remain encrypted and local.
+#
+# Update remotely (same LAN):
+#   esphome run example-node.yaml --device 192.0.2.10
+
+substitutions:
+  device_id: example-node
+  friendly_name: "Example sensor"
+  firmware_version: "1.0.0"
+  update_interval: "60s"              # example interval
+  ingest_url: "https://example.invalid/ingest/example-node"
+
+esphome:
+  name: example-node
+  friendly_name: ${friendly_name}
+  name_add_mac_suffix: false
+  project:
+    name: mesural.home
+    version: ${firmware_version}
+  on_boot:
+    priority: -100
+    then:
+      - logger.log:
+          format: "Mesural %s firmware %s starting"
+          args: ["${device_id}", "${firmware_version}"]
+
+esp32:
+  variant: esp32
+  flash_size: 4MB
+  framework:
+    type: esp-idf
+
+logger:
+  level: INFO
+  logs:
+    http_request: WARN
+    api: WARN
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  power_save_mode: none
+  reboot_timeout: 15min
+  on_connect:
+    - logger.log: "Wi-Fi connected"
+  on_disconnect:
+    - logger.log: "Wi-Fi disconnected"
+
+api:
+  encryption:
+    key: !secret api_key_b
+  reboot_timeout: 0s
+
+ota:
+  - platform: esphome
+    password: !secret ota_password_b
+
+http_request:
+  useragent: mesural-node/1.0.0
+  timeout: 10s
+  verify_ssl: true                    # validates the server certificate chain (ESP-IDF CA bundle)
+
+globals:
+  - id: send_attempts
+    type: int
+    restore_value: no
+    initial_value: "0"
+
+sensor:
+  - platform: wifi_signal
+    name: "Wi-Fi RSSI"
+    id: wifi_rssi
+    update_interval: 60s
+    entity_category: diagnostic
+
+  - platform: uptime
+    name: "Uptime"
+    id: uptime_s
+    update_interval: 60s
+    entity_category: diagnostic
+    filters:
+      - lambda: return x;
+    internal: true
+
+  - platform: dht
+    model: DHT22
+    pin: GPIO4
+    update_interval: ${update_interval}
+    temperature:
+      id: temp
+      name: "Temperatura"
+      accuracy_decimals: 1
+      on_value:
+        then:
+          # Wait until both values are fresh, then send a single request.
+          - delay: 2s
+          - lambda: |-
+              id(send_attempts) = 0;
+          - script.execute: send_reading
+    humidity:
+      id: hum
+      name: "Humitat"
+      accuracy_decimals: 1
+
+script:
+  - id: send_reading
+    mode: restart
+    then:
+      - lambda: |-
+          if (std::isnan(id(temp).state) || std::isnan(id(hum).state)) {
+            ESP_LOGW("mesural", "invalid DHT22 read, skipping");
+            return;
+          }
+          if (id(temp).state < -40 || id(temp).state > 80 || id(hum).state < 0 || id(hum).state > 100) {
+            ESP_LOGW("mesural", "reading out of range, skipping");
+            return;
+          }
+      - http_request.post:
+          url: ${ingest_url}
+          request_headers:
+            Content-Type: application/json
+            X-Device-Key: !secret device_key_b
+          body: !lambda |-
+            static char buf[320];
+            float t = round(id(temp).state * 10.0f) / 10.0f;
+            float h = round(id(hum).state * 10.0f) / 10.0f;
+            snprintf(buf, sizeof(buf),
+              "{\"t\":%.1f,\"h\":%.1f,\"battery_percentage\":100,\"wifi_rssi\":%d,"
+              "\"uptime_seconds\":%lu,\"firmware_version\":\"${firmware_version}\","
+              "\"reading_id\":\"example-node-%lu\"}",
+              t, h, (int) id(wifi_rssi).state, (unsigned long) (millis() / 1000),
+              (unsigned long) millis());
+            return std::string(buf);
+          on_response:
+            then:
+              - lambda: |-
+                  if (response->status_code == 204) {
+                    ESP_LOGI("mesural", "reading accepted");
+                    id(send_attempts) = 0;
+                  } else {
+                    ESP_LOGW("mesural", "server answered %d", response->status_code);
+                  }
+          on_error:
+            then:
+              - lambda: |-
+                  id(send_attempts) += 1;
+                  ESP_LOGW("mesural", "network error, attempt %d", id(send_attempts));
+              - if:
+                  condition:
+                    lambda: 'return id(send_attempts) <= 3;'
+                  then:
+                    # limited retries with backoff: 10 s, 30 s, 90 s
+                    - delay: !lambda 'return (int) (10000 * pow(3, id(send_attempts) - 1));'
+                    - script.execute: send_reading
